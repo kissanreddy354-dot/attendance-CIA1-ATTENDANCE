@@ -1,0 +1,233 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Seating Arrangement</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+body {
+    font-family: "Times New Roman", serif;
+    margin: 8mm;
+}
+
+/* HEADER */
+.header {
+    text-align: center;
+    line-height: 1.1;
+}
+
+.header h2 { font-size: 16px; margin: 2px; }
+.header h3 { font-size: 13px; margin: 2px; }
+.header p  { font-size: 11px; margin: 2px; }
+
+/* PAGE NUMBER */
+.page-number {
+    text-align: right;
+    font-size: 11px;
+    margin-bottom: 5px;
+}
+
+/* TABLE */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5px;
+}
+
+th, td {
+    border: 1px solid black;
+    padding: 3px;
+    text-align: center;
+}
+
+.signature { width: 130px; }
+.regno { width: 110px; }
+
+.summary-table {
+    margin-top: 10px;
+    font-size: 11px;
+}
+
+.footer {
+    margin-top: 20px;
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+    font-size: 12px;
+}
+
+@media print {
+    .no-print { display: none; }
+    .page-break { page-break-before: always; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="no-print">
+    <input type="file" id="upload" accept=".xlsx, .xls">
+    <button onclick="window.print()">Download PDF</button>
+</div>
+
+<div id="content"></div>
+
+<script>
+document.getElementById('upload').addEventListener('change', handleFile);
+
+let hallName = "";
+
+// 👉 Extract hall name from file
+function extractHallName(filename) {
+    return filename.replace(/\.[^/.]+$/, ""); // remove extension
+}
+
+function handleFile(e) {
+    const file = e.target.files[0];
+
+    hallName = extractHallName(file.name);
+
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, {type: 'array'});
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json(sheet, {header: 1});
+
+        generatePages(json);
+    };
+
+    reader.readAsArrayBuffer(file);
+}
+
+// 👉 Calculate rows for first page
+function getRowsPerPage() {
+    let temp = document.createElement("table");
+    temp.style.visibility = "hidden";
+
+    temp.innerHTML = `
+    <tr><th>A</th></tr>
+    <tr><td>Test</td></tr>`;
+
+    document.body.appendChild(temp);
+
+    let rowHeight = temp.rows[1].offsetHeight;
+    document.body.removeChild(temp);
+
+    let pageHeight = 1122;
+    let headerHeight = 140;
+
+    return Math.floor((pageHeight - headerHeight) / rowHeight) - 3;
+}
+
+// 👉 HEADER HTML
+function getHeader(pageNo) {
+    return `
+    <div class="header">
+        <h2>SRI SHANMUGHA COLLEGE OF ENGINEERING AND TECHNOLOGY</h2>
+        <h3>(An Autonomous Institution)</h3>
+        <p>OFFICE OF THE CONTROLLER OF EXAMINATIONS</p>
+        <p><b>Continuous Internal Assessment - I (CIA-I)</b></p>
+        <p>Date(s): 24.03.2026 to 28.03.2026</p>
+        <h3>Seating Arrangement - Hall: ${hallName}</h3>
+    </div>
+    <div class="page-number">Page ${pageNo}</div>
+    `;
+}
+
+// 👉 MAIN
+function generatePages(data) {
+
+    let rowsFirstPage = getRowsPerPage();
+
+    let total = data.length;
+
+    let html = "";
+
+    // SUMMARY
+    let summaryCount = {};
+    for (let i = 1; i < total; i++) {
+        let dept = (data[i][1] || "").trim();
+        let year = (data[i][2] || "").trim();
+        let key = dept + " - " + year;
+
+        if (dept && year) {
+            summaryCount[key] = (summaryCount[key] || 0) + 1;
+        }
+    }
+
+    // 👉 PAGE 1
+    html += "<div>";
+    html += getHeader(1);
+
+    html += getTable(data, 1, Math.min(rowsFirstPage + 1, total));
+    html += "</div>";
+
+    html += '<div class="page-break"></div>';
+
+    // 👉 PAGE 2 (remaining)
+    html += "<div>";
+    html += getHeader(2);
+
+    html += getTable(data, rowsFirstPage + 1, total);
+
+    // SUMMARY + FOOTER
+    html += `<div class="summary-table">
+    <b>Department & Year Summary</b>
+    <table>
+        <tr><th>Department & Year</th><th>Count</th></tr>`;
+
+    for (let key in summaryCount) {
+        html += `<tr><td>${key}</td><td>${summaryCount[key]}</td></tr>`;
+    }
+
+    html += `</table></div>`;
+
+    html += `
+    <div class="footer">
+        <div>Controller of Examinations (COE)</div>
+        <div>Principal</div>
+    </div>`;
+
+    html += "</div>";
+
+    document.getElementById("content").innerHTML = html;
+}
+
+// 👉 TABLE GENERATOR
+function getTable(data, start, end) {
+
+    let html = `
+    <table>
+    <tr>
+        <th>S.No</th>
+        <th>Student Name</th>
+        <th>Department</th>
+        <th>Year</th>
+        <th class="regno">Register Number</th>
+        <th>Answer Booklet No</th>
+        <th class="signature">Signature</th>
+    </tr>`;
+
+    for (let i = start; i < end; i++) {
+        html += "<tr>";
+        html += `<td>${i}</td>`;
+        html += `<td>${data[i][0] || ""}</td>`;
+        html += `<td>${data[i][1] || ""}</td>`;
+        html += `<td>${data[i][2] || ""}</td>`;
+        html += `<td>${data[i][3] || ""}</td>`;
+        html += `<td></td>`;
+        html += `<td></td>`;
+        html += "</tr>";
+    }
+
+    html += "</table>";
+    return html;
+}
+</script>
+
+</body>
+</html>
